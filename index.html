@@ -70,6 +70,7 @@
             const [syncBadge, setSyncBadge] = useState("");
             const [activeTab, setActiveTab] = useState("New Leads");
             const [searchTerm, setSearchTerm] = useState("");
+            const [confirmedFilter, setConfirmedFilter] = useState("This week");
             const [copiedReport, setCopiedReport] = useState(false);
 
             // Admin financial inputs for plain-English Boss Report (saved in localStorage)
@@ -420,6 +421,28 @@
                 seminarYes: leads.filter(l => l.status === "Confirm" || l.status === "Reconfirm" || l.status === "Seminar" || l.status === "Joined Seminar" || l.status === "Paying Partner").length
             };
 
+            // Confirmed-tab week filter — same Thu 12:01 AM – Wed 11:59 PM Asia/Dhaka weeks as the boss tables.
+            // Bucketed by the week the lead's status was last updated; a lead with no update stamp counts as Older.
+            const BD_SHIFT_MS = 6 * 60 * 60 * 1000;
+            const bdMsOf = (iso) => { const t = iso ? new Date(iso).getTime() : NaN; return isNaN(t) ? null : t + BD_SHIFT_MS; };
+            const weekStartOf = (ms) => { const d = new Date(ms); const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); return midnight - ((d.getUTCDay() - 4 + 7) % 7) * 86400000 + 60000; };
+            const thisWeekStart = weekStartOf(Date.now() + BD_SHIFT_MS);
+            const lastWeekStart = thisWeekStart - 7 * 86400000;
+            const inWeekOf = (iso, ws) => { const t = bdMsOf(iso); return t !== null && t >= ws && t < ws + 7 * 86400000; };
+            const confirmedLeads = leads.filter(l => ["Confirm", "Reconfirm", "Seminar", "Joined Seminar", "Paying Partner"].includes(l.status));
+            const confirmedCounts = {
+                "This week": confirmedLeads.filter(l => inWeekOf(l.lastUpdated, thisWeekStart)).length,
+                "Last week": confirmedLeads.filter(l => inWeekOf(l.lastUpdated, lastWeekStart)).length,
+                "Older": confirmedLeads.filter(l => !inWeekOf(l.lastUpdated, thisWeekStart) && !inWeekOf(l.lastUpdated, lastWeekStart)).length,
+                "All": confirmedLeads.length
+            };
+            const matchesConfirmedFilter = (l) => {
+                if (confirmedFilter === "All") return true;
+                if (confirmedFilter === "This week") return inWeekOf(l.lastUpdated, thisWeekStart);
+                if (confirmedFilter === "Last week") return inWeekOf(l.lastUpdated, lastWeekStart);
+                return !inWeekOf(l.lastUpdated, thisWeekStart) && !inWeekOf(l.lastUpdated, lastWeekStart);
+            };
+
             const filteredLeads = leads.filter(l => {
                 if (searchTerm) {
                     const q = searchTerm.toLowerCase();
@@ -428,7 +451,7 @@
                 if (activeTab === "New Leads") return l.status === "New Leads";
                 if (activeTab === "Follow-Up") return followUpGroup.includes(l.status);
                 if (activeTab === "Not Answered") return l.status === "Not Answered";
-                if (activeTab === "Confirmed") return l.status === "Confirm" || l.status === "Reconfirm" || l.status === "Seminar" || l.status === "Joined Seminar" || l.status === "Paying Partner";
+                if (activeTab === "Confirmed") return (l.status === "Confirm" || l.status === "Reconfirm" || l.status === "Seminar" || l.status === "Joined Seminar" || l.status === "Paying Partner") && matchesConfirmedFilter(l);
                 if (activeTab === "Not Interested") return l.status === "Not Interested";
                 return true;
             });
@@ -478,6 +501,16 @@
                         className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm mb-4 outline-none"
                     />
 
+                    {activeTab === "Confirmed" && (
+                        <div className="flex space-x-2 mb-3">
+                            {["This week", "Last week", "Older", "All"].map(f => (
+                                <button key={f} onClick={() => setConfirmedFilter(f)} className={`flex-1 px-2 py-1.5 rounded-lg text-[11px] font-bold border transition ${confirmedFilter === f ? "bg-green-600 text-white border-green-600 shadow" : "bg-white text-green-700 border-green-200"}`}>
+                                    {f} ({confirmedCounts[f]})
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="flex justify-between items-center mb-2">
                         <h2 className="font-bold text-gray-700 text-sm">{activeTab} ({filteredLeads.length})</h2>
                         <button onClick={() => setActiveTab("Not Interested")} className="text-xs text-gray-500 underline">View Not Interested</button>
@@ -495,6 +528,10 @@
                                         Row #{lead.rowNumber} • {formatDhakaDate(lead.createdTime)}
                                     </span>
                                 </div>
+
+                                {activeTab === "Confirmed" && lead.lastUpdated && (
+                                    <p className="text-[11px] font-semibold text-green-700 mt-1">✅ Status updated: {formatDhakaDate(lead.lastUpdated)}</p>
+                                )}
 
                                 <div className="text-xs text-gray-600 space-y-0.5 mt-2 bg-gray-50 p-2 rounded-lg">
                                     {lead.jobTitle && <p>💼 <span className="font-semibold">Profession:</span> {lead.jobTitle}</p>}
