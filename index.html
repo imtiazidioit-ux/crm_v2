@@ -27,6 +27,7 @@
             "Nusrat": "1111",
             "Hasan": "2222",
             "Russel": "3333",
+            "Farhana": "5555",
             "Admin": "9999"
         };
 
@@ -183,6 +184,7 @@
                                         <option value="Nusrat">🎧 Nusrat (Agent 1)</option>
                                         <option value="Hasan">🎧 Hasan (Agent 2)</option>
                                         <option value="Russel">🎧 Russel (Agent 3)</option>
+                                        <option value="Farhana">🎧 Farhana (Agent 4)</option>
                                         <option value="Admin">👑 Boss / Admin</option>
                                     </select>
                                 </div>
@@ -249,7 +251,7 @@
                 const yesterdayByAgent = (ag) => leads
                     .filter(l => l.agent === ag && l.createdTime && dhakaKey(new Date(l.createdTime)) === yesterdayKey)
                     .sort((a, b) => new Date(a.createdTime) - new Date(b.createdTime));
-                const yesterdayTotal = ["Nusrat", "Hasan", "Russel"].reduce((sum, ag) => sum + yesterdayByAgent(ag).length, 0);
+                const yesterdayTotal = ["Nusrat", "Hasan", "Russel", "Farhana"].reduce((sum, ag) => sum + yesterdayByAgent(ag).length, 0);
 
                 // Weekly Summary — weeks run Thursday 12:01 AM to Wednesday 11:59 PM (Asia/Dhaka).
                 // Total = leads created that week for the agent. Confirmed / Reconfirmed /
@@ -268,7 +270,7 @@
                     const f = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(ms));
                     return `Thu ${f(ws)} – Wed ${f(ws + 6 * 86400000)}`;
                 };
-                const weeklyRows = (ws) => ["Nusrat", "Hasan", "Russel"].map(ag => {
+                const weeklyRows = (ws) => ["Nusrat", "Hasan", "Russel", "Farhana"].map(ag => {
                     const total = leads.filter(l => l.agent === ag && inWeek(l.createdTime, ws)).length;
                     const st = (s) => leads.filter(l => l.agent === ag && l.status === s && inWeek(l.lastUpdated, ws)).length;
                     const confirmed = st("Confirm"), reconfirmed = st("Reconfirm"), joined = st("Joined Seminar"), closed = st("Paying Partner");
